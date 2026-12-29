@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
+// URL centralisée de l'API back-end (chargée depuis .env, ou localhost:5000 par défaut)
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
 const Contact = () => {
+  // État local contenant les valeurs saisies dans les champs du formulaire
   const [formData, setFormData] = useState({
     nom: '',
     email: '',
@@ -9,50 +13,55 @@ const Contact = () => {
     message: ''
   });
 
+  // États d'interface pour gérer la confirmation, le chargement et les erreurs serveur
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
+  // Met à jour dynamiquement le champ modifié par l'utilisateur
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Envoie le formulaire vers notre API REST Express (qui sauvegarde en MySQL)
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+    setIsLoading(true);
+    setErrorMessage('');
+
     try {
-      // 1. On utilise fetch pour envoyer directement à l'API EmailJS
-      const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      const response = await fetch(`${API_URL}/api/contact`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        // On associe le champ "sujet" du formulaire à la propriété "objet" attendue par l'API
         body: JSON.stringify({
-          service_id: 'service_zdt3zgq',   // <-- À REMPLACER
-          template_id: 'template_trrlo77', // <-- À REMPLACER
-          user_id: 'oCYI_5k6Hjo3Ye2WG',       // <-- À REMPLACER
-          template_params: {
-            nom: formData.nom,
-            email: formData.email,
-            sujet: formData.sujet,
-            message: formData.message
-          }
+          nom: formData.nom,
+          email: formData.email,
+          objet: formData.sujet,
+          message: formData.message
         }),
       });
 
-      // 2. Vérification de la réponse d'EmailJS
+      // Lecture sécurisée de la réponse JSON renvoyée par Express
+      const data = await response.json().catch(() => ({}));
+
       if (response.ok) {
-        console.log("✅ Message envoyé avec succès via EmailJS !");
-        setIsSubmitted(true); 
-        setFormData({ nom: '', email: '', sujet: '', message: '' }); 
+        // Succès (code HTTP 201 Created) : on affiche la confirmation et on vide le formulaire
+        setIsSubmitted(true);
+        setFormData({ nom: '', email: '', sujet: '', message: '' });
       } else {
-        // 3. S'il y a une erreur avec les clés, EmailJS nous dit laquelle !
-        const errorText = await response.text();
-        alert("🚨 Erreur EmailJS : " + errorText);
+        // Erreur de validation (400) ou erreur serveur (500) renvoyée par le back-end
+        setErrorMessage(data.message || "Une erreur est survenue lors de l'envoi du message.");
       }
-      
     } catch (error) {
       console.error("❌ Erreur de connexion réseau :", error);
-      alert("Impossible de joindre le serveur pour envoyer le message.");
+      setErrorMessage("Impossible de joindre le serveur. Vérifiez que le back-end est bien démarré.");
+    } finally {
+      // Réactive le bouton d'envoi dans tous les cas (succès ou échec)
+      setIsLoading(false);
     }
   };
 
@@ -76,7 +85,7 @@ const Contact = () => {
                 <div className="alert alert-success shadow-sm border-0" role="alert">
                   <h4 className="alert-heading fw-bold mb-3">Message envoyé !</h4>
                   <p className="mb-0 text-dark">
-                    Merci de nous avoir contactés. Nous vous répondrons dans les plus brefs délais sous 48h.
+                    Merci de nous avoir contactés. Votre message a bien été enregistré et nous vous répondrons sous 48h.
                   </p>
                 </div>
                 <button 
@@ -88,6 +97,13 @@ const Contact = () => {
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
+                {/* Affichage d'un message d'erreur clair si le serveur rejette la demande */}
+                {errorMessage && (
+                  <div className="alert alert-danger" role="alert">
+                    {errorMessage}
+                  </div>
+                )}
+
                 <div className='mb-3'>
                   <label htmlFor="nom" className='form-label fw-bold text-dark'>Nom :</label>
                   <input 
@@ -144,8 +160,12 @@ const Contact = () => {
                   ></textarea>
                 </div>
 
-                <button type="submit" className='btn btn-primary btn-lg w-100 fs-5 fw-bold mt-2 shadow-sm'>
-                  Envoyer le message
+                <button 
+                  type="submit" 
+                  className='btn btn-primary btn-lg w-100 fs-5 fw-bold mt-2 shadow-sm'
+                  disabled={isLoading}
+                >
+                  {isLoading ? 'Envoi en cours...' : 'Envoyer le message'}
                 </button>
               </form>
             )}
@@ -157,4 +177,3 @@ const Contact = () => {
 };
 
 export default Contact;
-        

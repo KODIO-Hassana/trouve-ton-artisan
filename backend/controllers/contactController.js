@@ -1,40 +1,115 @@
+// Importation de nodemailer (envoi d'e-mails) et du pool de connexions MySQL
 const nodemailer = require('nodemailer');
+const db = require('../config/db');
 
+// Expression régulière simple pour vérifier la syntaxe d'une adresse e-mail
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Contrôleur chargé d'enregistrer un message en base de données et d'envoyer une notification e-mail
 exports.sendEmail = async (req, res) => {
-    // On récupère les données envoyées par le formulaire React
-    const { nom, email, message } = req.body;
+    // 1. Récupération des données envoyées par le formulaire React
+    // Note : "objet" et "id_artisan" sont optionnels pour rester compatible avec le formulaire actuel
+    const { nom, email, objet, message, id_artisan } = req.body;
+
+    // Nettoyage des chaînes de caractères (suppression des espaces inutiles en début/fin)
+    const nomNettoye = typeof nom === 'string' ? nom.trim() : '';
+    const emailNettoye = typeof email === 'string' ? email.trim() : '';
+    const messageNettoye = typeof message === 'string' ? message.trim() : '';
+    const objetNettoye =
+        typeof objet === 'string' && objet.trim() !== ''
+            ? objet.trim()
+            : `Demande de contact de ${nomNettoye || 'un visiteur'}`;
+
+    // 2. Validation des champs obligatoires côté serveur
+    if (!nomNettoye || !emailNettoye || !messageNettoye) {
+        return res.status(400).json({
+            message: "Veuillez remplir tous les champs obligatoires (nom, e-mail et message)."
+        });
+    }
+
+    // Vérification du format de l'adresse e-mail
+    if (!EMAIL_REGEX.test(emailNettoye)) {
+        return res.status(400).json({
+            message: "Le format de l'adresse e-mail est invalide."
+        });
+    }
+
+    // Vérification des longueurs pour respecter la structure SQL (varchar 100 / 255)
+    if (nomNettoye.length > 100 || emailNettoye.length > 255 || objetNettoye.length > 255) {
+        return res.status(400).json({
+            message: "Un ou plusieurs champs dépassent la longueur maximale autorisée."
+        });
+    }
+
+    // Validation optionnelle de id_artisan (NULL si c'est un contact général au site)
+    let artisanId = null;
+    if (id_artisan !== undefined && id_artisan !== null && id_artisan !== '') {
+        const parsedId = Number(id_artisan);
+        if (!Number.isInteger(parsedId) || parsedId <= 0) {
+            return res.status(400).json({ message: "Identifiant d'artisan invalide." });
+        }
+        artisanId = parsedId;
+    }
 
     try {
-        // 1. Configuration avec le port 587 (STARTTLS)
-        const transporter = nodemailer.createTransport({
-            host: 'smtp.gmail.com',
-            port: 587, // On utilise la porte alternative de Gmail
-            secure: false, // TRÈS IMPORTANT : Doit être sur 'false' pour le port 587
-            auth: {
-                user: process.env.EMAIL_USER,
-                pass: process.env.EMAIL_PASS
-            },
-            tls: {
-                rejectUnauthorized: false
+        // 3. Enregistrement du message dans la table MySQL `message`
+        // Requête préparée avec "?" pour empêcher toute injection SQL
+        const sql = `
+            INSERT INTO message (nom_expediteur, email_expediteur, objet, contenu, id_artisan)
+            VALUES (?, ?, ?, ?, ?)
+        `;
+
+        // Utilisation de db.promise() (fourni nativement par mysql2) pour utiliser async/await
+        const [result] = await db.promise().query(sql, [
+            nomNettoye,
+            emailNettoye,
+            objetNettoye,
+            messageNettoye,
+            artisanId
+        ]);
+
+        // 4. Envoi de la notification par e-mail via Nodemailer (bloc isolé)
+        // Si l'envoi SMTP échoue ou n'est pas configuré en local, la sauvegarde MySQL reste validée
+        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+            try {
+                const transporter = nodemailer.createTransport({
+                    host: 'smtp.gmail.com',
+                    port: 587, // Port STARTTLS recommandé pour Gmail
+                    secure: false, // Obligatoirement false pour le port 587 (STARTTLS)
+                    auth: {
+                        user: process.env.EMAIL_USER,
+                        pass: process.env.EMAIL_PASS
+                    },
+                    tls: {
+                        rejectUnauthorized: false
+                    }
+                });
+
+                const mailOptions = {
+                    // On envoie depuis le compte SMTP autorisé et on met le visiteur en "replyTo"
+                    // (évite que Gmail bloque l'e-mail pour usurpation d'expéditeur)
+                    from: `"Trouve Ton Artisan" <${process.env.EMAIL_USER}>`,
+                    replyTo: emailNettoye,
+                    to: process.env.EMAIL_USER,
+                    subject: `[Trouve Ton Artisan] ${objetNettoye}`,
+                    text: `Vous avez reçu un nouveau message depuis le site.\n\nNom : ${nomNettoye}\nEmail : ${emailNettoye}\nObjet : ${objetNettoye}\n\nMessage :\n${messageNettoye}`
+                };
+
+                await transporter.sendMail(mailOptions);
+            } catch (mailError) {
+                // On journalise l'erreur SMTP côté serveur sans bloquer l'utilisateur
+                console.warn("⚠️ Message sauvegardé en BDD, mais erreur d'envoi e-mail :", mailError.message);
             }
+        }
+
+        // 5. Réponse HTTP 201 (Created) confirmant la création de la ressource en base
+        return res.status(201).json({
+            message: "Votre message a bien été enregistré et envoyé !",
+            id_message: result.insertId
         });
 
-        // 2. Préparation du contenu de l'e-mail que tu vas recevoir
-        const mailOptions = {
-            from: `"${nom}" <${email}>`, 
-            to: process.env.EMAIL_USER, 
-            subject: `Nouveau message de ${nom} - Trouve ton artisan`,
-            text: `Tu as reçu un nouveau message depuis ton site.\n\nNom : ${nom}\nEmail : ${email}\n\nMessage :\n${message}`
-        };
-
-        // 3. Envoi effectif de l'e-mail
-        await transporter.sendMail(mailOptions);
-
-        // 4. Réponse envoyée au frontend (React) pour afficher un message de succès
-        res.status(200).json({ message: "Votre message a été envoyé avec succès !" });
-        
     } catch (error) {
-        console.error("❌ Erreur lors de l'envoi de l'e-mail :", error);
-        res.status(500).json({ message: "Erreur serveur lors de l'envoi" });
+        console.error("❌ Erreur lors de l'enregistrement du message :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de l'enregistrement du message." });
     }
 };
