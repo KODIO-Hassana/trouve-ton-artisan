@@ -1,4 +1,4 @@
-// Charge les variables d'environnement depuis le fichier .env (port, accès BDD, etc.)
+// Charge les variables d'environnement depuis le fichier .env (port, accès BDD, JWT_SECRET, etc.)
 require('dotenv').config();
 
 // Importation des modules nécessaires au serveur
@@ -10,6 +10,7 @@ const helmet = require('helmet');
 const artisanRoutes = require('./routes/artisanRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const categorieRoutes = require('./routes/categorieRoutes');
+const authRoutes = require('./routes/authRoutes');
 
 // Initialisation de l'application Express
 const app = express();
@@ -36,6 +37,7 @@ app.use(express.json());
 app.use('/api/artisans', artisanRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/categories', categorieRoutes);
+app.use('/api/auth', authRoutes);
 
 // Définition du port d'écoute (variable d'environnement en production ou 5000 par défaut en local)
 const PORT = process.env.PORT || 5000;
