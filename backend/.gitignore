@@ -1,1 +1,5 @@
+# Variables d'environnement (identifiants BDD, clés secrètes)
 .env
+
+# Dépendances npm du back-end (réinstallables via npm install)
+node_modules/
