@@ -1,31 +1,46 @@
+// Charge les variables d'environnement depuis le fichier .env (port, accès BDD, etc.)
 require('dotenv').config();
 
+// Importation des modules nécessaires au serveur
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 
-// Importation de tes routes (vérifie que le dossier s'appelle bien routes en minuscule sur GitHub)
+// Importation des fichiers de routes de l'API
 const artisanRoutes = require('./routes/artisanRoutes');
-const contactRoutes = require('./routes/contactRoutes'); // Si tu as bien créé ce fichier pour l'e-mail
+const contactRoutes = require('./routes/contactRoutes');
+const categorieRoutes = require('./routes/categorieRoutes');
 
+// Initialisation de l'application Express
 const app = express();
 
+// Sécurisation automatique des en-têtes HTTP (protection contre certaines attaques web courantes)
+app.use(helmet());
+
+// Configuration CORS : liste blanche des origines autorisées à interroger l'API
 const corsOptions = {
-    origin: 'https://trouve-ton-artisan-phi.vercel.app', 
-    optionsSuccessStatus: 200
+    origin: [
+        'http://localhost:3000',                     // Environnement de développement local (React)
+        'https://trouve-ton-artisan-phi.vercel.app'  // Environnement de production (Vercel)
+    ],
+    optionsSuccessStatus: 200 // Compatibilité avec certains navigateurs anciens
 };
 
+// Application du middleware CORS avec les règles définies ci-dessus
 app.use(cors(corsOptions));
 
-// TRÈS IMPORTANT : Ne met pas de "//" devant cette ligne, sinon les e-mails ne marcheront pas !
+// Permet au serveur de lire et interpréter les données envoyées au format JSON (req.body)
 app.use(express.json());
 
-// Utilisation de tes routes
+// Déclaration des points d'entrée (endpoints) de l'API REST
 app.use('/api/artisans', artisanRoutes);
 app.use('/api/contact', contactRoutes);
-app.use('/api/categories', require('./routes/categorieRoutes'));
+app.use('/api/categories', categorieRoutes);
 
-// TRÈS IMPORTANT : La correction pour Render
+// Définition du port d'écoute (variable d'environnement en production ou 5000 par défaut en local)
 const PORT = process.env.PORT || 5000;
+
+// Lancement du serveur Express
 app.listen(PORT, () => {
     console.log(`✅ Serveur démarré avec succès sur le port ${PORT}`);
 });

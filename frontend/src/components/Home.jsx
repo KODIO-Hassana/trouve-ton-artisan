@@ -9,14 +9,16 @@ function Home() {
     const navigate = useNavigate(); 
 
     useEffect(() => {
-        fetch(`https://trouve-ton-artisan-najt.onrender.com/api/artisans`)
-            .then(reponse => reponse.json())
-            .then(donnees => {
-                const tops = donnees.filter(artisan => artisan.top === true);
-                setArtisansDuMois(tops.length > 0 ? tops : donnees.slice(0, 3));
-            })
-            .catch(erreur => console.error("Erreur de récupération :", erreur));
-    }, []);
+    const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
+    fetch(`${API_URL}/api/artisans`)
+        .then(reponse => reponse.json())
+        .then(donnees => {
+            const tops = donnees.filter(artisan => Boolean(artisan.top));
+            setArtisansDuMois(tops.length > 0 ? tops : donnees.slice(0, 3));
+        })
+        .catch(erreur => console.error("Erreur de récupération :", erreur));
+}, []);
 
     const afficherEtoiles = (note) => {
         const noteNum = parseFloat(note); 
@@ -119,7 +121,7 @@ function Home() {
                                             <p className="text-muted small mb-3">{artisan.ville}</p>
                                             
                                             {/* ACCESSIBILITÉ AJOUTÉE ICI */}
-                                            <p className="text-warning fw-bold mb-0 fs-5" aria-label={`Note de ${artisan.note} sur 5`} aria-hidden="true">
+                                            <p className="text-warning fw-bold mb-0 fs-5" aria-label={`Note de ${artisan.note} sur 5`}>
                                                 {afficherEtoiles(artisan.note)} <span className="text-dark ms-2 fs-6">{artisan.note}/5</span>
                                             </p>
                                             

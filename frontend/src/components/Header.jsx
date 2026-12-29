@@ -17,15 +17,17 @@ function Header() {
     const isHomePage = location.pathname === '/';
 
     useEffect(() => {
-        fetch('https://trouve-ton-artisan-najt.onrender.com/api/categories')
-            .then(reponse => reponse.json())
-            .then(donnees => {
-                if (Array.isArray(donnees)) {
-                    setCategories(donnees);
-                }
-            })
-            .catch(erreur => console.error("Erreur de récupération des catégories :", erreur));
-    }, []);
+    const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
+    fetch(`${API_URL}/api/categories`)
+        .then(reponse => reponse.json())
+        .then(donnees => {
+            if (Array.isArray(donnees)) {
+                setCategories(donnees);
+            }
+        })
+        .catch(erreur => console.error("Erreur de récupération des catégories :", erreur));
+}, []);
 
     const basculerMenu = () => {
         setMenuOuvert(!menuOuvert);

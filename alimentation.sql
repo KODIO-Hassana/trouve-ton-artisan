@@ -47,6 +47,7 @@ INSERT INTO `artisan` (`id_artisan`, `nom_artisan`, `note_artisan`, `ville_artis
 (14, 'C\'est sup\'hair', 4.1, 'Romans-sur-Isère', 'Salon de coiffure mixte et espace barbier situé à Romans-sur-Isère. Profitez d\'un véritable moment de détente et de conseils personnalisés entre les mains expertes de nos stylistes.', 'sup-hair@gmail.com', 'https://sup-hair.fr', 0, 9, '/img/coiffeur3.jpeg'),
 (15, 'Le monde des fleurs', 4.6, 'Annonay', 'Artisan fleuriste passionné et créatif à Annonay. Compositions florales originales, bouquets de saison et décoration sur mesure pour illuminer tous vos événements spéciaux.', 'contact@le-monde-des-fleurs-annonay.fr', 'https://le-monde-des-fleurs-annonay.fr', 0, 10, '/img/fleuriste.jpeg'),
 (16, 'Valérie Laderoute', 4.5, 'Valence', 'Salon de toilettage canin et félin professionnel à Valence. Je chouchoute vos compagnons à quatre pattes avec des produits doux, des coupes aux ciseaux et une grande dose de tendresse. ', 'v-laredoute@gmail.com', NULL, 0, 11, '/img/toiletteur.jpeg'),
-(17, 'CM Graphisme', 4.4, 'Valence', 'Studio de webdesign et de création graphique basé à Valence. J\'accompagne les professionnels dans la création de identity visuelle et la conception de sites web esthétiques et performants.', 'contact@cm-graphisme.com', 'https://cm-graphisme.com', 0, 12, '/img/webdesign.jpeg');
+-- Artisan n°17 : correction de la description ("leur identité visuelle")
+(17, 'CM Graphisme', 4.4, 'Valence', 'Studio de webdesign et de création graphique basé à Valence. J\'accompagne les professionnels dans la création de leur identité visuelle et la conception de sites web esthétiques et performants.', 'contact@cm-graphisme.com', 'https://cm-graphisme.com', 0, 12, '/img/webdesign.jpeg');
 
 COMMIT;

@@ -8,9 +8,9 @@ function Artisan() {
     const [chargement, setChargement] = useState(true);
 
     useEffect(() => {
-        // fetch(`http://localhost:5000/api/artisans/${id}`)
-        // fetch('[https://trouve-ton-artisan-najt.onrender.com/api/artisans](https://trouve-ton-artisan-najt.onrender.com/api/artisans)')
-        fetch(`https://trouve-ton-artisan-najt.onrender.com/api/artisans/${id}`)
+        const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
+        fetch(`${API_URL}/api/artisans/${id}`)
             .then(reponse => {
                 if (!reponse.ok) throw new Error("Artisan introuvable");
                 return reponse.json();
@@ -106,10 +106,10 @@ function Artisan() {
                                         <a href={`mailto:${artisan.email}`} className="text-decoration-none text-dark">{artisan.email}</a>
                                     </li>
                                 )}
-                                {artisan.website && (
+                                {artisan.site && (
                                     <li className="mb-3">
                                         <i className="fas fa-globe text-secondary me-2"></i> 
-                                        <a href={artisan.website} target="_blank" rel="noreferrer" className="text-decoration-none text-primary">{artisan.website}</a>
+                                        <a href={artisan.site} target="_blank" rel="noreferrer" className="text-decoration-none text-primary">{artisan.site}</a>
                                     </li>
                                 )}
                             </ul>

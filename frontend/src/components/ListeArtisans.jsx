@@ -11,13 +11,24 @@ function ListeArtisans() {
     const termeRecherche = queryParams.get('recherche'); 
 
     useEffect(() => {
-        fetch(`https://trouve-ton-artisan-najt.onrender.com/api/artisans`)
-            .then(reponse => reponse.json())
-            .then(donnees => {
-                setArtisans(donnees);
+        const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+        const endpoint = categorie
+            ? `${API_URL}/api/artisans/categorie/${encodeURIComponent(categorie)}`
+            : `${API_URL}/api/artisans`;
+
+        fetch(endpoint)
+            .then(reponse => {
+                if (!reponse.ok) return [];
+                return reponse.json();
             })
-            .catch(erreur => console.error("Erreur lors de la récupération :", erreur));
-    }, []);
+            .then(donnees => {
+                setArtisans(Array.isArray(donnees) ? donnees : []);
+            })
+            .catch(erreur => {
+                console.error("Erreur lors de la récupération :", erreur);
+                setArtisans([]);
+            });
+    }, [categorie]);
 
     const artisansAffiches = artisans.filter(artisan => {
         const matchCategorie = categorie 
@@ -94,7 +105,7 @@ function ListeArtisans() {
                                             <p className="text-muted small mb-3">{artisan.ville}</p>
                                             
                                             {/* ACCESSIBILITÉ AJOUTÉE ICI */}
-                                            <p className="text-warning fw-bold mb-0 fs-5" aria-label={`Note de ${artisan.note} sur 5`} aria-hidden="true">
+                                            <p className="text-warning fw-bold mb-0 fs-5" aria-label={`Note de ${artisan.note} sur 5`}>
                                                 {afficherEtoiles(artisan.note)} <span className="text-dark ms-2 fs-6">{artisan.note}/5</span>
                                             </p>
                                         </div>

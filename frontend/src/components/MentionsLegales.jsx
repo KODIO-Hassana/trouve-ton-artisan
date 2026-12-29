@@ -23,9 +23,12 @@ const MentionsLegales = () => {
             <p>Ce site a été conçu dans le cadre d'une démarche d'apprentissage en développement web.</p>
           </section>
 
+          {/* Section 2 : Mise à jour des hébergeurs réels (Front-end sur Vercel, Back-end sur Render) */}
           <section className="mb-4">
             <h2 className="h5 text-primary border-bottom pb-2 mb-3">2. Hébergement</h2>
-            <p>Ce site est hébergé localement ou sur une plateforme de test dans le cadre du projet d'étude pour la formation CEF.</p>
+            <p>
+              L'interface front-end est hébergée sur Vercel et l'API back-end sur Render dans le cadre du projet d'examen TP DWWM (CEF).
+            </p>
           </section>
 
           <section className="mb-4">
