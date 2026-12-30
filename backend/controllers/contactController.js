@@ -113,3 +113,107 @@ exports.sendEmail = async (req, res) => {
         return res.status(500).json({ message: "Erreur serveur lors de l'enregistrement du message." });
     }
 };
+
+// ==========================================
+// CONTRÔLEURS ADMIN (Gestion des messages)
+// ==========================================
+
+// 1. [ADMIN] Lister tous les messages reçus (du plus récent au plus ancien)
+exports.getAllMessages = async (req, res) => {
+    // LEFT JOIN : conserve les messages généraux dont id_artisan est NULL
+    const sql = `
+        SELECT 
+            m.id_message AS id,
+            m.nom_expediteur AS nom,
+            m.email_expediteur AS email,
+            m.objet,
+            m.contenu,
+            m.date_envoi,
+            m.est_lu,
+            m.id_artisan,
+            a.nom_artisan AS nom_artisan
+        FROM message m
+        LEFT JOIN artisan a ON m.id_artisan = a.id_artisan
+        ORDER BY m.date_envoi DESC
+    `;
+
+    try {
+        const [rows] = await db.promise().query(sql);
+        return res.status(200).json(rows);
+    } catch (error) {
+        console.error("❌ Erreur lors de la récupération des messages :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la récupération des messages." });
+    }
+};
+
+// 2. [ADMIN] Marquer un message comme lu ou non lu (PATCH /api/contact/:id/lu)
+exports.toggleMessageLu = async (req, res) => {
+    const messageId = Number(req.params.id);
+    if (!Number.isInteger(messageId) || messageId <= 0) {
+        return res.status(400).json({ message: "Identifiant de message invalide." });
+    }
+
+    try {
+        // Si le front envoie explicitement est_lu (0/1 ou true/false), on l'applique ; sinon on inverse la valeur actuelle
+        const aUneValeurExplicite = req.body && req.body.est_lu !== undefined;
+        let sql;
+        let params;
+
+        if (aUneValeurExplicite) {
+            const nouvelEtat = (req.body.est_lu === true || req.body.est_lu === 1 || req.body.est_lu === '1') ? 1 : 0;
+            sql = 'UPDATE message SET est_lu = ? WHERE id_message = ?';
+            params = [nouvelEtat, messageId];
+        } else {
+            sql = 'UPDATE message SET est_lu = CASE WHEN est_lu = 1 THEN 0 ELSE 1 END WHERE id_message = ?';
+            params = [messageId];
+        }
+
+        const [result] = await db.promise().query(sql, params);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "Message non trouvé." });
+        }
+
+        // On relit le nouvel état enregistré pour le renvoyer au front-end
+        const [updated] = await db.promise().query(
+            'SELECT id_message AS id, est_lu FROM message WHERE id_message = ?',
+            [messageId]
+        );
+
+        return res.status(200).json({
+            message: "Statut de lecture mis à jour.",
+            id: updated[0].id,
+            est_lu: updated[0].est_lu
+        });
+    } catch (error) {
+        console.error("❌ Erreur lors de la mise à jour du message :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la mise à jour du message." });
+    }
+};
+
+// 3. [ADMIN] Supprimer un message (DELETE /api/contact/:id)
+exports.deleteMessage = async (req, res) => {
+    const messageId = Number(req.params.id);
+    if (!Number.isInteger(messageId) || messageId <= 0) {
+        return res.status(400).json({ message: "Identifiant de message invalide." });
+    }
+
+    try {
+        const [result] = await db.promise().query(
+            'DELETE FROM message WHERE id_message = ?',
+            [messageId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "Message non trouvé." });
+        }
+
+        return res.status(200).json({
+            message: "Message supprimé avec succès.",
+            id: messageId
+        });
+    } catch (error) {
+        console.error("❌ Erreur lors de la suppression du message :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la suppression du message." });
+    }
+};

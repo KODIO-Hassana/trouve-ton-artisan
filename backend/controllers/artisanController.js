@@ -1,14 +1,66 @@
 // 1. Importation du pool de connexions à la base de données MySQL
 const db = require('../config/db');
 
+// Utilitaire interne : valide et nettoie les données reçues avant INSERT ou UPDATE (principe DRY)
+const validerDonneesArtisan = (body) => {
+    const nom = typeof body.nom === 'string' ? body.nom.trim() : '';
+    const ville = typeof body.ville === 'string' ? body.ville.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    const site = typeof body.site === 'string' ? body.site.trim() : '';
+    const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const idSpecialite = Number(body.id_specialite);
+    const note = (body.note === undefined || body.note === null || body.note === '') ? 0 : Number(body.note);
+    const top = (body.top === true || body.top === 1 || body.top === '1' || body.top === 'true') ? 1 : 0;
+
+    if (nom.length < 2 || nom.length > 100) {
+        return { erreur: "Le nom de l'artisan doit contenir entre 2 et 100 caractères." };
+    }
+
+    if (!Number.isInteger(idSpecialite) || idSpecialite <= 0) {
+        return { erreur: "L'identifiant de spécialité est invalide." };
+    }
+
+    if (ville.length < 2 || ville.length > 100) {
+        return { erreur: "La ville doit contenir entre 2 et 100 caractères." };
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        return { erreur: "L'adresse e-mail de l'artisan est invalide." };
+    }
+
+    if (Number.isNaN(note) || note < 0 || note > 5) {
+        return { erreur: "La note doit être un nombre compris entre 0 et 5." };
+    }
+
+    // Sécurité : si un site web est renseigné, on impose http:// ou https:// (protection contre XSS via javascript:)
+    if (site && !/^https?:\/\//i.test(site)) {
+        return { erreur: "Le site web doit commencer par http:// ou https://." };
+    }
+
+    return {
+        donnees: {
+            nom,
+            idSpecialite,
+            ville,
+            note,
+            description,
+            email,
+            site: site || null,
+            image: image || null,
+            top
+        }
+    };
+};
+
 // 2. Récupérer TOUS les artisans (version allégée pour la page d'accueil et les listes)
 exports.getAllArtisans = (req, res) => {
-    // Requête avec jointures entre les tables artisan, specialite et categorie
-    // On n'inclut pas l'email, le site web ni la description pour alléger la réponse JSON
     const sql = `
         SELECT 
             a.id_artisan AS id, 
             a.nom_artisan AS nom, 
+            a.id_specialite AS id_specialite,
             s.nom_specialite AS metier, 
             c.nom_categorie AS categorie, 
             a.ville_artisan AS ville, 
@@ -18,30 +70,26 @@ exports.getAllArtisans = (req, res) => {
         FROM artisan a
         JOIN specialite s ON a.id_specialite = s.id_specialite
         JOIN categorie c ON s.id_categorie = c.id_categorie
+        ORDER BY a.id_artisan DESC
     `;
 
-    // Exécution de la requête SQL via le pool de connexions
     db.query(sql, (err, results) => {
         if (err) {
             console.error("❌ Erreur lors de la récupération des artisans :", err);
             return res.status(500).json({ message: "Erreur serveur lors de la récupération des artisans" });
         }
-        // Renvoie la liste complète au format JSON (code HTTP 200 par défaut)
         res.json(results);
     });
 };
 
 // 3. Filtrer les artisans par catégorie côté SQL (Clause WHERE sécurisée)
 exports.getArtisansByCategory = (req, res) => {
-    // Récupération et nettoyage (suppression des espaces superflus) du paramètre d'URL
     const categorie = req.params.categorie ? req.params.categorie.trim() : '';
 
-    // Vérification côté serveur : on refuse une catégorie vide
     if (!categorie) {
         return res.status(400).json({ message: "Le nom de la catégorie est invalide" });
     }
 
-    // Requête préparée (le "?" protège contre les injections SQL)
     const sql = `
         SELECT 
             a.id_artisan AS id, 
@@ -58,14 +106,12 @@ exports.getArtisansByCategory = (req, res) => {
         WHERE c.nom_categorie = ?
     `;
 
-    // Passage sécurisé du paramètre [categorie] à la place du "?"
     db.query(sql, [categorie], (err, results) => {
         if (err) {
             console.error("❌ Erreur lors du filtrage par catégorie :", err);
             return res.status(500).json({ message: "Erreur serveur lors du filtrage" });
         }
 
-        // Si aucun artisan n'existe dans cette catégorie, on renvoie une erreur 404 explicite
         if (results.length === 0) {
             return res.status(404).json({ message: "Aucun artisan trouvé dans cette catégorie" });
         }
@@ -76,20 +122,17 @@ exports.getArtisansByCategory = (req, res) => {
 
 // 4. Récupérer la fiche détaillée d'UN SEUL artisan à partir de son ID
 exports.getArtisanById = (req, res) => {
-    // Conversion du paramètre d'URL (reçu sous forme de texte) en nombre
     const artisanId = Number(req.params.id);
 
-    // Validation stricte côté serveur : on rejette tout ID qui n'est pas un entier positif (1, 2, 3...)
-    // Évite d'interroger MySQL inutilement avec des valeurs malformées (ex: /api/artisans/abc)
     if (!Number.isInteger(artisanId) || artisanId <= 0) {
         return res.status(400).json({ message: "Identifiant d'artisan invalide" });
     }
 
-    // Requête préparée récupérant l'ensemble des colonnes pour la page détail
     const sql = `
         SELECT 
             a.id_artisan AS id, 
             a.nom_artisan AS nom, 
+            a.id_specialite AS id_specialite,
             s.nom_specialite AS metier, 
             c.nom_categorie AS categorie, 
             a.ville_artisan AS ville, 
@@ -105,19 +148,156 @@ exports.getArtisanById = (req, res) => {
         WHERE a.id_artisan = ?
     `;
 
-    // Exécution sécurisée avec [artisanId] pour prévenir toute injection SQL
     db.query(sql, [artisanId], (err, results) => {
         if (err) {
             console.error("❌ Erreur lors de la récupération de l'artisan :", err);
             return res.status(500).json({ message: "Erreur serveur" });
         }
 
-        // Si l'ID est valide mais ne correspond à aucun artisan en base
         if (results.length === 0) {
             return res.status(404).json({ message: "Artisan non trouvé" });
         }
 
-        // Renvoie l'unique objet artisan trouvé (premier élément du tableau results)
         res.json(results[0]);
     });
+};
+
+// 5. [ADMIN] Créer un nouvel artisan (POST /api/artisans)
+exports.createArtisan = async (req, res) => {
+    const { erreur, donnees } = validerDonneesArtisan(req.body);
+    if (erreur) {
+        return res.status(400).json({ message: erreur });
+    }
+
+    const sql = `
+        INSERT INTO artisan (
+            nom_artisan,
+            id_specialite,
+            ville_artisan,
+            note_artisan,
+            description_artisan,
+            email_artisan,
+            site_web_artisan,
+            image,
+            is_top_artisan
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    try {
+        const [result] = await db.promise().query(sql, [
+            donnees.nom,
+            donnees.idSpecialite,
+            donnees.ville,
+            donnees.note,
+            donnees.description,
+            donnees.email,
+            donnees.site,
+            donnees.image,
+            donnees.top
+        ]);
+
+        // 201 Created : la ressource a bien été enregistrée en base
+        return res.status(201).json({
+            message: "Artisan créé avec succès.",
+            id: result.insertId
+        });
+    } catch (error) {
+        if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+            return res.status(400).json({ message: "La spécialité choisie n'existe pas." });
+        }
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ message: "Un artisan avec cet e-mail existe déjà." });
+        }
+        console.error("❌ Erreur lors de la création de l'artisan :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la création de l'artisan." });
+    }
+};
+
+// 6. [ADMIN] Modifier un artisan existant (PUT /api/artisans/:id)
+exports.updateArtisan = async (req, res) => {
+    const artisanId = Number(req.params.id);
+    if (!Number.isInteger(artisanId) || artisanId <= 0) {
+        return res.status(400).json({ message: "Identifiant d'artisan invalide." });
+    }
+
+    const { erreur, donnees } = validerDonneesArtisan(req.body);
+    if (erreur) {
+        return res.status(400).json({ message: erreur });
+    }
+
+    const sql = `
+        UPDATE artisan
+        SET
+            nom_artisan = ?,
+            id_specialite = ?,
+            ville_artisan = ?,
+            note_artisan = ?,
+            description_artisan = ?,
+            email_artisan = ?,
+            site_web_artisan = ?,
+            image = ?,
+            is_top_artisan = ?
+        WHERE id_artisan = ?
+    `;
+
+    try {
+        const [result] = await db.promise().query(sql, [
+            donnees.nom,
+            donnees.idSpecialite,
+            donnees.ville,
+            donnees.note,
+            donnees.description,
+            donnees.email,
+            donnees.site,
+            donnees.image,
+            donnees.top,
+            artisanId
+        ]);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "Artisan non trouvé." });
+        }
+
+        return res.status(200).json({
+            message: "Artisan mis à jour avec succès.",
+            id: artisanId
+        });
+    } catch (error) {
+        if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+            return res.status(400).json({ message: "La spécialité choisie n'existe pas." });
+        }
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ message: "Un autre artisan utilise déjà cet e-mail." });
+        }
+        console.error("❌ Erreur lors de la modification de l'artisan :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la modification de l'artisan." });
+    }
+};
+
+// 7. [ADMIN] Supprimer un artisan (DELETE /api/artisans/:id)
+exports.deleteArtisan = async (req, res) => {
+    const artisanId = Number(req.params.id);
+    if (!Number.isInteger(artisanId) || artisanId <= 0) {
+        return res.status(400).json({ message: "Identifiant d'artisan invalide." });
+    }
+
+    try {
+        const [result] = await db.promise().query(
+            'DELETE FROM artisan WHERE id_artisan = ?',
+            [artisanId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "Artisan non trouvé." });
+        }
+
+        return res.status(200).json({
+            message: "Artisan supprimé avec succès.",
+            id: artisanId
+        });
+    } catch (error) {
+        console.error("❌ Erreur lors de la suppression de l'artisan :", error);
+        return res.status(500).json({ message: "Erreur serveur lors de la suppression de l'artisan." });
+    }
 };

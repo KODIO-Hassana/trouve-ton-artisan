@@ -1,18 +1,34 @@
 const express = require('express');
 const router = express.Router();
 
-// 1. On importe le cerveau (le contrôleur) que tu viens de créer
+// Importation du contrôleur artisans et des middlewares d'authentification / rôle Admin
 const artisanController = require('../controllers/artisanController');
+const { verifierToken, verifierAdmin } = require('../middlewares/authMiddleware');
 
-// 2. On définit les routes (les adresses web)
-// Quand on va sur l'adresse de base des artisans (/api/artisans), on lance la fonction getAllArtisans
+// ==========================================
+// ROUTES PUBLIQUES (Lecture seule)
+// ==========================================
+
+// GET /api/artisans : liste de tous les artisans
 router.get('/', artisanController.getAllArtisans);
 
-// 2. NOUVELLE Route pour filtrer par catégorie directement via SQL
+// GET /api/artisans/categorie/:categorie : filtrage par catégorie (placé AVANT /:id)
 router.get('/categorie/:categorie', artisanController.getArtisansByCategory);
 
-// Quand on ajoute un ID à la fin (/api/artisans/3), on lance la fonction getArtisanById
+// GET /api/artisans/:id : fiche détaillée d'un artisan
 router.get('/:id', artisanController.getArtisanById);
 
-// 3. On exporte ces routes pour que le serveur principal puisse les utiliser
+// ==========================================
+// ROUTES PROTÉGÉES (Administration CRUD)
+// ==========================================
+
+// POST /api/artisans : créer un nouvel artisan (réservé à l'admin)
+router.post('/', verifierToken, verifierAdmin, artisanController.createArtisan);
+
+// PUT /api/artisans/:id : modifier un artisan existant (réservé à l'admin)
+router.put('/:id', verifierToken, verifierAdmin, artisanController.updateArtisan);
+
+// DELETE /api/artisans/:id : supprimer un artisan (réservé à l'admin)
+router.delete('/:id', verifierToken, verifierAdmin, artisanController.deleteArtisan);
+
 module.exports = router;
