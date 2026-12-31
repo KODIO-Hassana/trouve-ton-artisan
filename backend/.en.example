@@ -1,0 +1,16 @@
+# Port d'écoute du serveur Express
+PORT=5000
+
+# Connexion à la base de données MySQL
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=trouve_ton_artisan
+
+# Authentification JWT (utiliser une chaîne longue et aléatoire en production)
+JWT_SECRET=remplacer_par_une_cle_secrete_longue_et_aleatoire
+JWT_EXPIRES_IN=24h
+
+# Optionnel : identifiants SMTP pour les notifications e-mail du formulaire de contact
+EMAIL_USER=
+EMAIL_PASS=
