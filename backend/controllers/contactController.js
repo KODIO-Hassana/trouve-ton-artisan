@@ -68,14 +68,23 @@ exports.sendEmail = async (req, res) => {
             artisanId
         ]);
 
-        // 4. Envoi de la notification par e-mail via Nodemailer (bloc isolé)
-        // Si l'envoi SMTP échoue ou n'est pas configuré en local, la sauvegarde MySQL reste validée
+        // 4. Réponse HTTP 201 immédiate dès que le message est sauvegardé en base MySQL
+        res.status(201).json({
+            message: "Votre message a bien été enregistré et envoyé !",
+            id_message: result.insertId
+        });
+
+        // 5. Envoi de la notification e-mail en arrière-plan (non bloquant pour l'utilisateur)
+        // Avec timeouts courts (5 s) pour éviter qu'un port SMTP bloqué en production ne laisse la connexion ouverte
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
             try {
                 const transporter = nodemailer.createTransport({
                     host: 'smtp.gmail.com',
                     port: 587, // Port STARTTLS recommandé pour Gmail
                     secure: false, // Obligatoirement false pour le port 587 (STARTTLS)
+                    connectionTimeout: 5000,
+                    greetingTimeout: 5000,
+                    socketTimeout: 5000,
                     auth: {
                         user: process.env.EMAIL_USER,
                         pass: process.env.EMAIL_PASS
@@ -86,8 +95,6 @@ exports.sendEmail = async (req, res) => {
                 });
 
                 const mailOptions = {
-                    // On envoie depuis le compte SMTP autorisé et on met le visiteur en "replyTo"
-                    // (évite que Gmail bloque l'e-mail pour usurpation d'expéditeur)
                     from: `"Trouve Ton Artisan" <${process.env.EMAIL_USER}>`,
                     replyTo: emailNettoye,
                     to: process.env.EMAIL_USER,
@@ -95,19 +102,13 @@ exports.sendEmail = async (req, res) => {
                     text: `Vous avez reçu un nouveau message depuis le site.\n\nNom : ${nomNettoye}\nEmail : ${emailNettoye}\nObjet : ${objetNettoye}\n\nMessage :\n${messageNettoye}`
                 };
 
-                await transporter.sendMail(mailOptions);
+                transporter.sendMail(mailOptions).catch((mailError) => {
+                    console.warn("⚠️ Message sauvegardé en BDD, mais erreur d'envoi e-mail :", mailError.message);
+                });
             } catch (mailError) {
-                // On journalise l'erreur SMTP côté serveur sans bloquer l'utilisateur
-                console.warn("⚠️ Message sauvegardé en BDD, mais erreur d'envoi e-mail :", mailError.message);
+                console.warn("⚠️ Erreur d'initialisation Nodemailer :", mailError.message);
             }
         }
-
-        // 5. Réponse HTTP 201 (Created) confirmant la création de la ressource en base
-        return res.status(201).json({
-            message: "Votre message a bien été enregistré et envoyé !",
-            id_message: result.insertId
-        });
-
     } catch (error) {
         console.error("❌ Erreur lors de l'enregistrement du message :", error);
         return res.status(500).json({ message: "Erreur serveur lors de l'enregistrement du message." });
