@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import AdminArtisans from './admin/AdminArtisans';
 import AdminMessages from './admin/AdminMessages';
 
+import { Helmet } from 'react-helmet-async';
+
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 function AdminDashboard() {
@@ -73,6 +75,10 @@ function AdminDashboard() {
 
     return (
         <section className="container py-5">
+            <Helmet>
+                 <title>Tableau de bord Administrateur - Trouve Ton Artisan</title>
+                 <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
             {/* En-tête du tableau de bord */}
             <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
                 <div>

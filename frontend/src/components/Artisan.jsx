@@ -77,8 +77,12 @@ function Artisan() {
                             {afficherEtoiles(artisan.note)} <span className="text-dark ms-2 fs-6">{artisan.note}/5</span>
                         </p>
                     </div>
-                    <Link to="/contact" className="btn btn-primary btn-lg shadow-sm fw-bold">
-                        Contacter
+                    <Link
+                         to="/contact"
+                         state={{ id_artisan: artisan.id, nom_artisan: artisan.nom }}
+                         className="btn btn-primary btn-lg shadow-sm fw-bold"
+                    >
+                         Contacter
                     </Link>
                 </header>
 

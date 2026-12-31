@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+import { Helmet } from 'react-helmet-async';
+
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 function Login() {
@@ -57,6 +59,10 @@ function Login() {
 
     return (
         <section className="container py-5">
+            <Helmet>
+                <title>Connexion Administrateur - Trouve Ton Artisan</title>
+                <meta name="robots" content="noindex, nofollow" />
+            </Helmet>
             <div className="row justify-content-center">
                 <div className="col-md-6 col-lg-5">
                     <div className="card shadow-sm border-0">
